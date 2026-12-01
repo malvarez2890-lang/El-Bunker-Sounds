@@ -1059,6 +1059,23 @@ test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen 
   await pc.page.context().close();
 });
 
+test('la barra de abajo responde al tiro: el botón se marca al tocarlo (sin esperar la animación) y la app ocupa toda la pantalla', { skip: !pw }, async () => {
+  const { page } = admin;
+  await page.goto(base); await settled(page);
+  const vh = await page.evaluate(() => window.innerHeight);
+  const box = await page.locator('#app').boundingBox();
+  assert.ok(Math.abs(box.y) < 1 && Math.abs(box.height - vh) < 1, `la app llega hasta abajo (${box.height} de ${vh})`);
+  const nav = page.locator('.tabbar');
+  const tab = nav.getByRole('link', { name: 'Explorar' });
+  await tab.dispatchEvent('click');
+  // el botón queda marcado de inmediato, mientras la pantalla todavía se está deslizando
+  assert.equal(await tab.getAttribute('aria-current'), 'page');
+  assert.equal(await nav.getByRole('link', { name: 'Inicio' }).getAttribute('aria-current'), null);
+  await settled(page);
+  await nav.getByRole('link', { name: 'Inicio' }).click();
+  await settled(page);
+});
+
 test('perfil y cierre de sesión', { skip: !pw }, async () => {
   const { page } = admin;
   await page.goto(base);

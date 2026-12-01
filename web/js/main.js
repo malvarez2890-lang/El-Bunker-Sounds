@@ -73,7 +73,7 @@ function renderShell(me) {
   const avatar = h('button', { class: 'avatar', 'aria-label': 'Tu perfil', onclick: () => openProfile(me, avatar) }, me.name.slice(0, 1), badge);
   const stage = h('main', { id: 'stage' });
   const tabs = [['inicio', '#/', 'home', 'Inicio'], ['explorar', '#/explorar', 'compass', 'Explorar'], ['biblioteca', '#/biblioteca', 'library', 'Biblioteca'], ['buscar', '#/buscar', 'search', 'Buscar']];
-  const tabEls = Object.fromEntries(tabs.map(([id, href, ico, label]) => [id, h('a', { class: 'tab', href, onclick: () => { if (router?.atRoot(id)) router.scrollTop(); } }, icon(ico), label)]));
+  const tabEls = Object.fromEntries(tabs.map(([id, href, ico, label]) => [id, h('a', { class: 'tab', href, onclick: () => { for (const [k, el] of Object.entries(tabEls)) { if (k === id) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); } if (router?.atRoot(id)) router.scrollTop(); } }, icon(ico), label)]));
   // Menú de la izquierda en PC: lo principal y "tus listas" (en el celular, .side no se nota: solo queda la barra de abajo)
   const sideLists = h('div', { class: 'side-lists' });
   const side = h('aside', { class: 'side' }, h('nav', { class: 'tabbar', 'aria-label': 'Principal' }, ...Object.values(tabEls)), sideLists);

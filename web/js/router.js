@@ -90,6 +90,7 @@ export function createRouter({ routes, stage, onTab, ctx }) {
     const tab = route.tab ?? parent?.tab ?? 'inicio';
     const page = makePage(route, params, hash, tab);
     stack.push(page);
+    onTab(tab); // el botón de la barra se marca al instante, sin esperar la animación
     fillPage(page);
     const W = width();
     page.el.classList.add('shadow'); show(page); page.el.style.transform = tx(W);
@@ -102,6 +103,7 @@ export function createRouter({ routes, stage, onTab, ctx }) {
   async function popPage() {
     const cur = stack.pop();
     const beneath = top();
+    onTab(beneath.tab);
     const W = width();
     show(beneath); beneath.el.style.transform = tx(-W * 0.3); beneath.el.style.opacity = '0.55';
     cur.el.classList.add('shadow');
@@ -122,6 +124,7 @@ export function createRouter({ routes, stage, onTab, ctx }) {
     if (!target) { target = makePage(route, params, hash, tab); tabPages.set(tab, target); fillPage(target); }
     else if (stale(target)) fillPage(target, { silent: true });
     target.hash = hash;
+    onTab(tab); // se marca al instante, sin esperar la animación
     const dir = TABS.indexOf(tab) >= TABS.indexOf(from.tab) ? 1 : -1;
     const W = width();
     const old = stack;
