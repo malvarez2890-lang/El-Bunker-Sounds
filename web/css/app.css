@@ -658,3 +658,15 @@ body.has-mini .page { padding-bottom: calc(var(--mini-h) + 30px + var(--tabbar-h
 }
 .net-banner[hidden] { display: none; }
 .offline-page .net-banner { display: none !important; }
+
+/* App instalada en el iPhone: que ocupe TODA la pantalla, también la franja de abajo junto a la barra de inicio. En iOS, 100dvh/100% se quedan
+   cortos ~62 pt en la app instalada; la altura "grande" (lvh) es la de la pantalla completa. (Misma solución que usa app.elbunkerservers.com.) */
+@media (display-mode: standalone) {
+  @supports (height: 100lvh) {
+    html, body { height: 100lvh; }
+    body, #app, .player, .sheet-backdrop, #splash { inset: auto; top: 0; left: 0; right: 0; height: 100lvh; }
+    #app { height: var(--app-h, 100lvh); } /* con el teclado abierto se mide a mano */
+  }
+}
+/* Arrastrar el dedo por la barra de abajo cambia de pestaña */
+.tabbar { touch-action: none; }

@@ -1061,7 +1061,7 @@ test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen 
 
 test('la barra de abajo responde al tiro: el botón se marca al tocarlo (sin esperar la animación) y la app ocupa toda la pantalla', { skip: !pw }, async () => {
   const { page } = admin;
-  await page.goto(base); await settled(page);
+  await page.goto(base); await noSplash(page); await settled(page);
   const vh = await page.evaluate(() => window.innerHeight);
   const box = await page.locator('#app').boundingBox();
   assert.ok(Math.abs(box.y) < 1 && Math.abs(box.height - vh) < 1, `la app llega hasta abajo (${box.height} de ${vh})`);
@@ -1074,6 +1074,27 @@ test('la barra de abajo responde al tiro: el botón se marca al tocarlo (sin esp
   await settled(page);
   await nav.getByRole('link', { name: 'Inicio' }).click();
   await settled(page);
+});
+
+test('arrastrar el dedo por la barra de abajo cambia de pestaña (se marca la que está bajo el dedo y se abre al soltar)', { skip: !pw }, async () => {
+  const { page } = admin;
+  await page.goto(base); await noSplash(page); await settled(page); // (mientras se ve el logo de carga, la pantalla no recibe toques)
+  const nav = page.locator('.tabbar');
+  const a = await nav.getByRole('link', { name: 'Inicio' }).boundingBox();
+  const b = await nav.getByRole('link', { name: 'Biblioteca' }).boundingBox();
+  const y = a.y + a.height / 2;
+  const cdp = await touch(page, line(a.x + a.width / 2, y, b.x + b.width / 2, y, 12), { end: false, delay: 20 });
+  assert.equal(await nav.getByRole('link', { name: 'Biblioteca' }).getAttribute('aria-current'), 'page', 'mientras arrastras, se marca la pestaña bajo el dedo');
+  assert.equal(new URL(page.url()).hash.replace(/^#/, '') === '/biblioteca', false, 'todavía no cambió de pantalla');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => location.hash === '#/biblioteca');
+  await settled(page);
+  assert.equal(await nav.getByRole('link', { name: 'Biblioteca' }).getAttribute('aria-current'), 'page');
+  // soltar sobre la misma pestaña de la que saliste no cambia nada
+  const c = await nav.getByRole('link', { name: 'Biblioteca' }).boundingBox();
+  const cdp2 = await touch(page, [...line(c.x + c.width / 2, y, c.x + c.width / 2 + 70, y, 5), ...line(c.x + c.width / 2 + 70, y, c.x + c.width / 2, y, 5)]);
+  assert.equal(new URL(page.url()).hash, '#/biblioteca');
+  await page.goto(base); await settled(page);
 });
 
 test('perfil y cierre de sesión', { skip: !pw }, async () => {

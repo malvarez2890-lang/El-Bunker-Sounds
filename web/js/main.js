@@ -94,6 +94,38 @@ function renderShell(me) {
   }
   onMutation(() => { clearTimeout(listsTimer); listsTimer = setTimeout(loadSideLists, 700); });
   matchMedia('(min-width: 900px) and (min-height: 560px)').addEventListener('change', loadSideLists);
+  // Como en iOS: apoyar el dedo en la barra de abajo y deslizarlo cambia de pestaña (se marca la que está bajo el dedo y se abre al soltar)
+  {
+    const bar = side.querySelector('.tabbar');
+    const list = Object.entries(tabEls);
+    let g = null;
+    const current = () => list.find(([, el]) => el.getAttribute('aria-current') === 'page')?.[0] ?? null;
+    const mark = (id) => { for (const [k, el] of list) { if (k === id) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); } };
+    const under = (x) => { const r = bar.getBoundingClientRect(); const i = Math.min(list.length - 1, Math.max(0, Math.floor(((x - r.left) / r.width) * list.length))); return list[i][0]; };
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !e.isPrimary || getComputedStyle(bar).display !== 'grid') return; // solo la píldora horizontal del celular
+      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, from: current(), hover: null };
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      if (!g.moved) {
+        const dx = Math.abs(e.clientX - g.x0), dy = Math.abs(e.clientY - g.y0);
+        if (dx < 10 || dx < dy) return;
+        g.moved = true; try { bar.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+      }
+      const id = under(e.clientX);
+      if (id !== g.hover) { g.hover = id; mark(id); }
+    });
+    const finish = (e, cancel) => {
+      if (!g || e.pointerId !== g.id) return;
+      const { moved, hover, from } = g; g = null;
+      if (!moved) return; // un toque normal lo maneja el enlace
+      if (cancel || !hover || hover === from) { mark(from); return; }
+      location.hash = tabEls[hover].getAttribute('href');
+    };
+    bar.addEventListener('pointerup', (e) => finish(e, false));
+    bar.addEventListener('pointercancel', (e) => finish(e, true));
+  }
   loadSideLists();
   mountMini(app);
 
