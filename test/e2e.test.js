@@ -1007,6 +1007,58 @@ test('perfil: botón «Compartir la app» abre el menú de compartir con el enla
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(new URL(base).origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
+test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen y barra, atajos de teclado y clic derecho', { skip: !pw }, async () => {
+  const state = await admin.page.context().storageState();
+  const pc = await newPage('pc-ancho', { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, storageState: state });
+  const { page } = pc;
+  await page.goto(base);
+  await page.locator('.side').waitFor();
+  await noSplash(page);
+  const side = await page.locator('.side').boundingBox();
+  const stage = await page.locator('#stage').boundingBox();
+  assert.ok(side.width > 200 && side.width < 300 && stage.x > side.x + side.width, 'menú a la izquierda y contenido a su derecha');
+  assert.equal(await page.locator('.tabbar .tab').count(), 4);
+  await page.locator('.side-lists').getByRole('link', { name: 'Favoritos' }).waitFor(); // "tus listas" en el menú
+  await shot(page, '77-pc-inicio');
+
+  // reproducir un álbum: aparece el reproductor flotante con barra y volumen
+  await page.goto(`${base}/#/lista/album`); await settled(page);
+  await P(page).locator('.card', { hasText: 'Lasciati Andare' }).click();
+  await page.getByRole('heading', { name: 'Lasciati Andare' }).waitFor(); await settled(page);
+  await P(page).getByRole('button', { name: 'Reproducir', exact: true }).first().click();
+  await page.waitForFunction(() => document.querySelector('.mini .m-range') && window.__a() && !window.__a().paused);
+  await page.locator('.mini .m-vol').waitFor();
+  await shot(page, '78-pc-reproduciendo');
+  // volumen
+  await page.locator('.mini .m-vol').evaluate((el) => { el.value = '40'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => window.__audios.length > 0 && window.__audios.every((a) => Math.abs(a.volume - 0.4) < 0.01));
+  assert.equal(await page.evaluate(() => localStorage.getItem('ebs_vol')), '0.4');
+  // clic en el reproductor flotante (fuera de la carátula) NO abre el reproductor grande
+  await page.locator('.mini .mini-c').click({ position: { x: 5, y: 5 }, force: true });
+  assert.equal(await page.locator('.player').count(), 0);
+  // atajos: espacio pausa y vuelve a sonar; shift + flecha cambia de canción
+  await page.locator('body').click({ position: { x: 640, y: 2 } });
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__a().paused);
+  await page.locator('#mini-toggle[aria-label="Reproducir"]').waitFor(); // espera a que la barra ya muestre "pausado"
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !window.__a().paused);
+  const before = await page.evaluate(() => navigator.mediaSession.metadata?.title);
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForFunction((t) => navigator.mediaSession.metadata?.title !== t, before);
+  // clic derecho sobre una canción abre su menú
+  await P(page).locator('.row').first().click({ button: 'right' });
+  await page.locator('.sheet').waitFor();
+  await page.keyboard.press('Escape');
+  // la carátula/título del reproductor flotante abre el reproductor grande, centrado
+  await page.locator('.mini .mini-l').click();
+  await page.locator('.player').waitFor();
+  const inner = await page.locator('.player .inner').boundingBox();
+  assert.ok(inner.width <= 540, 'el reproductor grande no se estira por toda la pantalla');
+  await page.keyboard.press('Escape');
+  await pc.page.context().close();
+});
+
 test('perfil y cierre de sesión', { skip: !pw }, async () => {
   const { page } = admin;
   await page.goto(base);

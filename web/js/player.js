@@ -8,6 +8,17 @@ import { get, post, coverUrl, streamUrl } from './api.js';
 // orden de "pasar a la siguiente" se quedaba esperando hasta desbloquear.
 const mkAudio = (name) => { const a = new Audio(); a.preload = 'auto'; a.setAttribute('playsinline', ''); a.dataset.deck = name; return a; };
 const decks = [mkAudio('A'), mkAudio('B')];
+let volume = 1;
+try { const v = localStorage.getItem('ebs_vol'); if (v !== null && Number(v) >= 0 && Number(v) <= 1) volume = Number(v); } catch { /* sin guardado */ }
+for (const d of decks) d.volume = volume;
+export const getVolume = () => volume;
+/** Volumen de la música en este aparato (0 a 1). En iPhone no hace nada (iOS lo controla con los botones del teléfono). */
+export function setVolume(v) {
+  volume = Math.min(1, Math.max(0, Number(v) || 0));
+  for (const d of decks) d.volume = volume;
+  try { localStorage.setItem('ebs_vol', String(volume)); } catch { /* sin guardado */ }
+  emit('change');
+}
 let audio = decks[0];  // el que suena (o sonaría)
 let spare = decks[1];  // el que tiene lista la siguiente
 

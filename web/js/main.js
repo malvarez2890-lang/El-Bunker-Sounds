@@ -1,4 +1,5 @@
 import { h, icon, clear } from './dom.js';
+import { isPC } from './playerui.js';
 import { get, post, patch, onUnauthorized, onMutation, errorText, isDownStatus, isServerDown } from './api.js';
 import { createRouter, bump, TABS } from './router.js';
 import { openSheet, promptText, toast, errorState, go } from './ui.js';
@@ -44,7 +45,7 @@ async function logout() {
 }
 
 async function boot() {
-  document.body.classList.remove('offline-page');
+  document.body.classList.remove('offline-page', 'in-app');
   router?.stop(); router = null;
   clearInterval(badgeTimer);
   document.body.classList.remove('has-mini');
@@ -73,10 +74,27 @@ function renderShell(me) {
   const stage = h('main', { id: 'stage' });
   const tabs = [['inicio', '#/', 'home', 'Inicio'], ['explorar', '#/explorar', 'compass', 'Explorar'], ['biblioteca', '#/biblioteca', 'library', 'Biblioteca'], ['buscar', '#/buscar', 'search', 'Buscar']];
   const tabEls = Object.fromEntries(tabs.map(([id, href, ico, label]) => [id, h('a', { class: 'tab', href, onclick: () => { if (router?.atRoot(id)) router.scrollTop(); } }, icon(ico), label)]));
+  // Menú de la izquierda en PC: lo principal y "tus listas" (en el celular, .side no se nota: solo queda la barra de abajo)
+  const sideLists = h('div', { class: 'side-lists' });
+  const side = h('aside', { class: 'side' }, h('nav', { class: 'tabbar', 'aria-label': 'Principal' }, ...Object.values(tabEls)), sideLists);
+  document.body.classList.add('in-app');
   app.append(
     h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', 'aria-label': 'El Búnker Sound, inicio' }, h('b', null, 'EL BÚNKER'), h('span', null, 'SOUND')), avatar),
-    stage,
-    h('nav', { class: 'tabbar', 'aria-label': 'Principal' }, ...Object.values(tabEls)));
+    stage, side);
+  let listsTimer = null;
+  async function loadSideLists() {
+    if (!isPC() || !sideLists.isConnected) return;
+    try {
+      const { playlists } = await get('/api/playlists');
+      clear(sideLists).append(h('div', { class: 'side-title' }, 'Tus listas'),
+        h('a', { class: 'side-item', href: '#/favoritos' }, icon('heart'), h('span', null, 'Favoritos')),
+        h('a', { class: 'side-item', href: '#/recientes' }, icon('clock'), h('span', null, 'Recientes')),
+        ...playlists.map((pl) => h('a', { class: 'side-item', href: `#/playlist/${pl.id}` }, icon('queue'), h('span', null, pl.name))));
+    } catch { /* sin listas por ahora */ }
+  }
+  onMutation(() => { clearTimeout(listsTimer); listsTimer = setTimeout(loadSideLists, 700); });
+  matchMedia('(min-width: 900px) and (min-height: 560px)').addEventListener('change', loadSideLists);
+  loadSideLists();
   mountMini(app);
 
   const ctx = { me, refresh: () => router?.refresh(), updateBadge };
@@ -187,6 +205,26 @@ if (vv) {
   document.addEventListener('focusout', later);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) later(); });
   fit();
+}
+
+// ---- PC: atajos de teclado y clic derecho en una canción ----
+{
+  const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox'));
+  const spaceKey = (e) => e.code === 'Space' && isPC() && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(document.activeElement) && !!player.current();
+  // Espacio = pausa/seguir, aunque el foco esté en un botón (así no vuelve a activar el último botón que tocaste)
+  document.addEventListener('keydown', (e) => { if (spaceKey(e)) { e.preventDefault(); if (!e.repeat) player.toggle(); } });
+  document.addEventListener('keyup', (e) => { if (spaceKey(e)) e.preventDefault(); });
+  document.addEventListener('keydown', (e) => {
+    if (!isPC() || e.ctrlKey || e.metaKey || e.altKey || typing(document.activeElement) || !player.current() || document.querySelector('.sheet, .player')) return;
+    if (e.code === 'ArrowRight') { e.preventDefault(); e.shiftKey ? player.next() : player.seek(player.position() + 5); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); e.shiftKey ? player.prev() : player.seek(Math.max(0, player.position() - 5)); }
+    else if (e.code === 'KeyM') { e.preventDefault(); player.setVolume(player.getVolume() > 0 ? 0 : 1); }
+  });
+  document.addEventListener('contextmenu', (e) => { // clic derecho en una canción = su menú de opciones
+    if (!isPC()) return;
+    const btn = e.target.closest('.row[data-tid]')?.querySelector('button[aria-label^="Más opciones"]');
+    if (btn) { e.preventDefault(); btn.click(); }
+  });
 }
 
 // ---- aviso arriba cuando el servidor deja de responder mientras usas la app (y se va solo al volver) ----

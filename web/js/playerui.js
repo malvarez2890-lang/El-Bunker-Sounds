@@ -35,6 +35,8 @@ function coverGlow(t) {
 }
 
 let miniEl = null;
+const PC = '(min-width: 900px) and (min-height: 560px)';
+export const isPC = () => matchMedia(PC).matches;
 
 export function mountMini(parent) {
   miniEl = h('div', { class: 'mini', hidden: true, role: 'group', 'aria-label': 'Reproductor' });
@@ -49,11 +51,28 @@ export function mountMini(parent) {
     if (prevId !== String(t.id)) {
       miniEl.dataset.tid = String(t.id);
       clear(miniEl);
+      // En el celular solo se ven la carátula, el título y los botones de pausa/siguiente. El resto (.pc) es de la versión de PC.
+      const stop = (fn) => (e) => { e.stopPropagation(); fn(e); };
+      let preMute = 1;
       miniEl.append(
-        cover(t, 's'),
-        h('div', { class: 'main' }, h('div', { class: 't' }, t.title), h('div', { class: 's' }, t.artistName)),
-        h('button', { class: 'icon-btn', 'aria-label': 'Reproducir o pausar', id: 'mini-toggle', onclick: (e) => { e.stopPropagation(); player.toggle(); } }),
-        h('button', { class: 'icon-btn', 'aria-label': 'Siguiente', onclick: (e) => { e.stopPropagation(); player.next(); } }, icon('next')),
+        h('div', { class: 'mini-l' }, cover(t, 's'), h('div', { class: 'main' }, h('div', { class: 't' }, t.title), h('div', { class: 's' }, t.artistName))),
+        h('div', { class: 'mini-c' },
+          h('div', { class: 'mini-btns' },
+            h('button', { class: 'icon-btn pc m-shuffle', 'aria-label': 'Aleatorio', onclick: stop(() => player.toggleShuffle()) }, icon('shuffle')),
+            h('button', { class: 'icon-btn pc', 'aria-label': 'Anterior', onclick: stop(() => player.prev()) }, icon('prev')),
+            h('button', { class: 'icon-btn', 'aria-label': 'Reproducir o pausar', id: 'mini-toggle', onclick: stop(() => player.toggle()) }),
+            h('button', { class: 'icon-btn', 'aria-label': 'Siguiente', onclick: stop(() => player.next()) }, icon('next')),
+            h('button', { class: 'icon-btn pc m-repeat', 'aria-label': 'Repetir', onclick: stop(() => player.cycleRepeat()) })),
+          h('div', { class: 'mini-prog pc' }, h('span', { class: 'm-cur' }, '0:00'),
+            h('input', { class: 'mrange m-range', type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': 'Posición de la canción',
+              oninput: (e) => { miniDragging = true; e.target.style.setProperty('--p', e.target.value / 1000); miniEl.querySelector('.m-cur').textContent = fmtTime((e.target.value / 1000) * player.duration()); },
+              onchange: (e) => { player.seek((e.target.value / 1000) * player.duration()); miniDragging = false; }, onclick: (e) => e.stopPropagation() }),
+            h('span', { class: 'm-dur' }, '0:00'))),
+        h('div', { class: 'mini-r pc' },
+          h('button', { class: 'icon-btn', 'aria-label': 'Ver la cola', onclick: stop(() => openQueue()) }, icon('queue')),
+          h('button', { class: 'icon-btn m-mute', 'aria-label': 'Silenciar', onclick: stop(() => { if (player.getVolume() > 0) { preMute = player.getVolume(); player.setVolume(0); } else player.setVolume(preMute || 1); syncVol(); }) }, icon('speaker')),
+          h('input', { class: 'mrange m-vol', type: 'range', min: 0, max: 100, value: Math.round(player.getVolume() * 100), step: 1, 'aria-label': 'Volumen',
+            oninput: (e) => { player.setVolume(e.target.value / 100); syncVol(); }, onclick: (e) => e.stopPropagation() })),
         h('div', { class: 'bar' }));
     }
     miniEl.querySelector('.s').textContent = t.artistName + (player.isRemote() ? ' · en el Onkyo' : '');
@@ -62,13 +81,26 @@ export function mountMini(parent) {
     clear(btn).append(icon(pl ? 'pause' : 'play'));
     btn.setAttribute('aria-label', pl ? 'Pausar' : 'Reproducir');
     btn.classList.toggle('loading', !!s.loading);
+    miniEl.querySelector('.m-shuffle')?.classList.toggle('on', !!s.shuffle);
+    const rep = miniEl.querySelector('.m-repeat');
+    if (rep) { clear(rep).append(icon(s.repeat === 'one' ? 'repeat1' : 'repeat')); rep.classList.toggle('on', s.repeat !== 'off'); rep.setAttribute('aria-label', s.repeat === 'off' ? 'Repetir: apagado' : s.repeat === 'all' ? 'Repetir toda la cola' : 'Repetir esta canción'); }
+    syncVol();
     updateBar();
+  };
+  let miniDragging = false;
+  const syncVol = () => {
+    const v = miniEl.querySelector('.m-vol'); if (!v) return;
+    v.value = String(Math.round(player.getVolume() * 100)); v.style.setProperty('--p', player.getVolume());
+    miniEl.querySelector('.m-mute')?.classList.toggle('off', player.getVolume() === 0);
   };
   const updateBar = () => {
     const d = player.duration();
-    miniEl.style.setProperty('--p', d ? Math.min(1, player.position() / d).toFixed(4) : '0');
+    const p = d ? Math.min(1, player.position() / d) : 0;
+    miniEl.style.setProperty('--p', p.toFixed(4));
+    const r = miniEl.querySelector('.m-range');
+    if (r && !miniDragging) { r.value = String(Math.round(p * 1000)); r.style.setProperty('--p', p); miniEl.querySelector('.m-cur').textContent = fmtTime(player.position()); miniEl.querySelector('.m-dur').textContent = fmtTime(d); }
   };
-  miniEl.addEventListener('click', () => openPlayer());
+  miniEl.addEventListener('click', (e) => { if (isPC() && !e.target.closest('.mini-l')) return; openPlayer(); }); // en PC solo la carátula y el título abren el reproductor grande
   pointerGesture(miniEl, {
     lock: (axis, dx, dy) => axis === 'x' || (axis === 'y' && dy < 0),
     move: (dx, dy, g) => { if (g.locked === 'x') { miniEl.style.transform = `translate3d(${dx * 0.7}px,0,0)`; miniEl.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 500)); } },
