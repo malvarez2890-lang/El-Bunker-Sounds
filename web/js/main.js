@@ -118,6 +118,18 @@ async function openProfile(me, avatar) {
           if (PUSH_HELP[ps]) { toast(PUSH_HELP[ps]); return; }
           try { toast((await enablePush()) === 'on' ? 'Avisos activados' : PUSH_HELP.denied); } catch (e) { toast(errorText(e)); }
         }),
+        item('share', 'Compartir la app', async () => {
+          // Abre el menú de compartir del teléfono (WhatsApp, mensajes, correo…). Sin ese menú (PC), copia el enlace.
+          const data = { title: 'El Búnker Sound', text: 'Escucha música en El Búnker Sound. Entras con tu correo y el administrador aprueba tu acceso:', url: location.origin };
+          try {
+            if (navigator.share) { await navigator.share(data); return; }
+            await navigator.clipboard.writeText(`${data.text} ${data.url}`);
+            toast('Enlace copiado. Pégalo donde quieras compartirlo.');
+          } catch (e) {
+            if (e?.name === 'AbortError') return; // cerró el menú sin compartir
+            toast(`Copia este enlace: ${data.url}`);
+          }
+        }),
         item('user', 'Conectar otro dispositivo (PC)', async () => {
           try {
             const { code, expiresIn } = await post('/api/auth/link/create');

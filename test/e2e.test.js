@@ -988,6 +988,25 @@ test('sin servidor ni internet, la app instalada igual abre (copia guardada) y a
   await ctx.close();
 });
 
+test('perfil: botón «Compartir la app» abre el menú de compartir con el enlace de la app', { skip: !pw }, async () => {
+  const { page } = admin;
+  await page.goto(base); await settled(page);
+  await page.evaluate(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d); }; });
+  await page.getByRole('button', { name: 'Tu perfil' }).click();
+  await page.getByRole('button', { name: 'Compartir la app' }).click();
+  await page.waitForFunction(() => window.__shared.length === 1);
+  const d = await page.evaluate(() => window.__shared[0]);
+  assert.equal(d.url, new URL(base).origin);
+  assert.match(d.text, /aprueba tu acceso/);
+  // sin menú de compartir (PC): copia el enlace
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  await page.evaluate(() => { navigator.share = undefined; });
+  await page.getByRole('button', { name: 'Tu perfil' }).click();
+  await page.getByRole('button', { name: 'Compartir la app' }).click();
+  await page.getByText('Enlace copiado').waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(new URL(base).origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
 test('perfil y cierre de sesión', { skip: !pw }, async () => {
   const { page } = admin;
   await page.goto(base);
