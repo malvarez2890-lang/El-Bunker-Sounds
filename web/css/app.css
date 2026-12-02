@@ -670,3 +670,10 @@ body.has-mini .page { padding-bottom: calc(var(--mini-h) + 30px + var(--tabbar-h
 }
 /* Arrastrar el dedo por la barra de abajo cambia de pestaña */
 .tabbar { touch-action: none; }
+
+/* ---------- Descargas (para escuchar sin conexión) ---------- */
+.row .dl-ico { display: none; color: var(--gold); font-size: 16px; margin-right: 2px; flex: none; }
+.row.dl .dl-ico { display: inline-flex; }
+.icon-btn.dl-btn.on { color: var(--gold); border-color: rgba(255, 203, 36, .6); }
+.net-note { margin: 0 18px 4px; padding: 8px 12px; border-radius: 12px; background: rgba(60, 22, 26, .6); border: 1px solid rgba(255, 139, 143, .35); color: #ffd9da; font-size: 13px; text-align: center; }
+body:not(.in-app) .mini { bottom: calc(var(--safe-b) + 14px); }

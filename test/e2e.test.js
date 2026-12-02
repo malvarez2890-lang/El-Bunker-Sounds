@@ -1097,6 +1097,40 @@ test('arrastrar el dedo por la barra de abajo cambia de pestaña (se marca la qu
   await page.goto(base); await settled(page);
 });
 
+test('descargas: se baja un álbum y, sin servidor ni internet, se escucha desde «Escuchar mis descargas» (con carátulas)', { skip: !pw }, async () => {
+  const state = await admin.page.context().storageState();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-CL', serviceWorkers: 'allow', storageState: state });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.__audios = [];
+    const orig = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { if (!window.__audios.includes(this)) window.__audios.push(this); return orig.call(this); };
+  });
+  await page.goto(base); await noSplash(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); await noSplash(page); // ya con el service worker al mando (guarda la app y las carátulas)
+  await page.goto(`${base}/#/lista/album`); await settled(page);
+  await P(page).locator('.card', { hasText: 'Lasciati Andare' }).click();
+  await page.getByRole('heading', { name: 'Lasciati Andare' }).waitFor(); await settled(page);
+  await page.getByRole('button', { name: 'Descargar álbum para escuchar sin conexión' }).click();
+  await page.getByRole('button', { name: 'Quitar descargas del álbum' }).waitFor({ timeout: 40000 });
+  await shot(page, '79-album-descargado');
+  const saved = await page.evaluate(async () => ({ meta: Object.keys(JSON.parse(localStorage.getItem('ebs_off_meta') || '{}')).length, keys: (await (await caches.open('ebs-offline-v1')).keys()).length }));
+  assert.ok(saved.meta >= 3 && saved.keys > saved.meta, `quedaron guardadas (${JSON.stringify(saved)})`);
+  assert.ok(await page.locator('.row.dl').count() >= 3, 'las canciones descargadas llevan su marca');
+
+  await ctx.setOffline(true); // sin internet ni servidor
+  await page.reload();
+  await page.getByRole('heading', { name: 'Sin conexión con el servidor' }).waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: /Escuchar mis descargas/ }).click();
+  await page.locator('.row').first().waitFor();
+  await page.waitForFunction(() => { const i = document.querySelector('.row .cover img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }); // la carátula también está guardada
+  await shot(page, '80-descargas-sin-conexion');
+  await page.locator('.row .main').first().click();
+  await page.waitForFunction(() => window.__audios.some((a) => a.src.startsWith('blob:') && !a.paused && a.currentTime > 0.3), null, { timeout: 8000 }); // suena sin red
+  await ctx.close();
+});
+
 test('perfil y cierre de sesión', { skip: !pw }, async () => {
   const { page } = admin;
   await page.goto(base);

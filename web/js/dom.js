@@ -53,6 +53,7 @@ const ICONS = {
   clock: S('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   user: S('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   check: S('<path d="m5 12.5 5 5 9-10"/>'),
+  download: S('<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>'),
   trash: S('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: S('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
   shield: S('<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>'),

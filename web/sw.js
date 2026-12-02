@@ -1,6 +1,6 @@
 // Service worker mínimo: guarda los archivos de la app para que abra rápido y funcione la instalación.
 // La música, las carátulas y la API NUNCA se guardan aquí (son privadas y van siempre al servidor).
-const CACHE = 'ebs-shell-v2';
+const CACHE = 'ebs-shell-v3'; // (las descargas viven en otro caché, 'ebs-offline-v1', que nunca se toca aquí)
 
 // Avisos al celular (notificaciones push). iOS exige mostrar siempre una notificación cuando llega un aviso.
 self.addEventListener('push', (event) => {
@@ -22,13 +22,18 @@ self.addEventListener('notificationclick', (event) => {
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('ebs-shell') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  if (req.method === 'GET' && url.origin === location.origin && url.pathname.startsWith('/api/cover/')) {
+    // Carátulas: normal por la red; sin conexión, la copia que se guardó junto con la descarga de ese álbum (si existe)
+    event.respondWith(fetch(req).catch(() => caches.match(req).then((r) => r || Response.error())));
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   const key = req.mode === 'navigate' ? '/' : req;
   // Primero la red (así las actualizaciones llegan al tiro). Si el servidor no contesta, tarda mucho o da un error (502, 503…),

@@ -4,6 +4,7 @@ import { get, post, patch, onUnauthorized, onMutation, errorText, isDownStatus, 
 import { createRouter, bump, TABS } from './router.js';
 import { openSheet, promptText, toast, errorState, go } from './ui.js';
 import * as player from './player.js';
+import * as offline from './offline.js';
 import { initVersion, checkForUpdate, appVersion } from './version.js';
 import { pushState, enablePush, disablePush, syncPush, PUSH_HELP } from './push.js';
 import { mountMini } from './playerui.js';
@@ -12,7 +13,7 @@ import { renderGate, renderPending, renderBlocked, renderOffline } from './views
 import home from './views/home.js';
 import { explore, lista } from './views/explore.js';
 import { album, artist } from './views/album.js';
-import { library, favorites, recents, playlists, playlist } from './views/library.js';
+import { library, favorites, recents, playlists, playlist, downloads, downloadsContent } from './views/library.js';
 import { search } from './views/search.js';
 import { admin } from './views/admin.js';
 import { diagnostico } from './views/diagnostico.js';
@@ -29,6 +30,7 @@ const ROUTES = [
   { re: /^\/favoritos$/, tab: 'biblioteca', view: favorites },
   { re: /^\/recientes$/, tab: 'biblioteca', view: recents },
   { re: /^\/playlists$/, tab: 'biblioteca', view: playlists },
+  { re: /^\/descargas$/, tab: 'biblioteca', view: downloads },
   { re: /^\/playlist\/(\d+)$/, tab: 'biblioteca', view: playlist },
   { re: /^\/buscar$/, tab: 'buscar', root: true, view: search },
   { re: /^\/album\/(\d+)$/, tab: null, view: album },
@@ -39,6 +41,7 @@ const ROUTES = [
 
 async function logout() {
   try { await post('/api/auth/logout'); } catch { /* da igual */ }
+  await offline.removeAll(); // las descargas son de cada persona: se borran al salir
   player.reset();
   history.replaceState(null, '', '/');
   boot();
@@ -53,7 +56,7 @@ async function boot() {
   try {
     ({ user: me } = await get('/api/me'));
   } catch (e) {
-    if (isDownStatus(e.status)) { renderOffline(app, { retry: boot }); return; } // servidor apagado o sin internet
+    if (isDownStatus(e.status)) { renderOffline(app, { retry: boot, downloadsCount: offline.count(), onDownloads: offline.count() ? showOfflineMusic : null }); return; } // servidor apagado o sin internet
     if (e.status !== 401) {
       clear(app).append(h('div', { class: 'gate' }, errorState(e, boot)));
       return;
@@ -62,9 +65,24 @@ async function boot() {
   if (!me) { renderGate(app, { onDone: boot }); return; }
   if (me.status === 'pending') { renderPending(app, me, { onRefresh: boot, onLogout: logout }); return; }
   if (me.status !== 'active') { renderBlocked(app, { onLogout: logout }); return; }
+  offline.bindUser(me.id);
   setOnkyoAvailable(me.onkyo);
   syncPush();
   renderShell(me);
+}
+
+/** Sin servidor ni internet pero con descargas: una pantalla mínima para escucharlas (la música que ya suena no se corta). */
+function showOfflineMusic() {
+  document.body.classList.remove('in-app');
+  const stage = h('main', { id: 'stage' }, h('div', { class: 'page' }, downloadsContent({ withBack: false })));
+  const retry = () => { clearInterval(probe); boot(); };
+  const probe = setInterval(() => { if (!stage.isConnected) { clearInterval(probe); return; } get('/api/auth/config').then(retry).catch(() => {}); }, 10000); // al volver el servidor, la app normal se arma sola
+  clear(app).append(
+    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', onclick: (e) => e.preventDefault() }, h('b', null, 'EL BÚNKER'), h('span', null, 'SOUND')), h('button', { class: 'btn btn-secondary btn-sm', onclick: retry }, icon('refresh'), 'Reintentar')),
+    h('div', { class: 'net-note' }, 'Sin conexión con el servidor. Solo suenan tus descargas.'),
+    stage);
+  mountMini(app);
+  Promise.resolve(player.restore()).catch(() => {});
 }
 
 function renderShell(me) {

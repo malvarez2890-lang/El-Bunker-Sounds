@@ -1,5 +1,6 @@
 // Reproductor: cola, aleatorio, repetir, Media Session (pantalla bloqueada) y recuerdo de lo último que sonaba.
 import { get, post, coverUrl, streamUrl } from './api.js';
+import * as offline from './offline.js';
 
 // El audio se descarga COMPLETO a la memoria del teléfono antes de sonar (y la canción siguiente se prepara mientras suena la actual).
 // Así saltar a otro minuto, retomar donde ibas y pasar a la siguiente funcionan igual en cualquier teléfono, sin depender de la red.
@@ -177,8 +178,9 @@ function entryFor(t) {
   if (e) return e;
   const controller = new AbortController();
   e = { controller, url: null, promise: null };
-  e.promise = fetch(streamUrl(t.id), { credentials: 'same-origin', signal: controller.signal })
-    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); })
+  const fromNet = () => fetch(streamUrl(t.id), { credentials: 'same-origin', signal: controller.signal }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); });
+  // Si la descargaste para escuchar sin conexión, suena de la copia guardada en el aparato (y solo si falta, se baja)
+  e.promise = (offline.has(t.id) ? offline.blobFor(t.id).then((b) => b || fromNet()) : fromNet())
     .then((b) => { e.url = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'audio/mpeg' })); log('descarga lista', `id=${t.id} ${(b.size / 1048576).toFixed(1)}MB`); return e.url; });
   e.promise.catch((err) => { if (cache.get(t.id) === e) cache.delete(t.id); log('descarga falló', `id=${t.id} ${err.message}`); });
   cache.set(t.id, e);
@@ -216,7 +218,7 @@ const needMix = () => st.repeat === 'off' && st.queue.length > 0 && st.index >= 
 function extendMix() {
   if (mixPending) return mixPending;
   if (st.repeat !== 'off') return Promise.resolve(0);
-  mixPending = get('/api/shuffle').then(({ tracks }) => {
+  mixPending = get('/api/shuffle').then(({ tracks }) => tracks).catch(() => shuffled(offline.list())).then((tracks) => {
     const inQueue = new Set(st.queue.map((t) => t.id));
     let fresh = tracks.filter((t) => t.ready !== false && !inQueue.has(t.id));
     if (!fresh.length) fresh = tracks.filter((t) => t.ready !== false && t.id !== current()?.id); // biblioteca chica: algunas se repiten
@@ -403,7 +405,7 @@ function load(index, { autoplay = true, startAt = 0 } = {}) {
     if (!audio.paused && !isSilent()) audio.pause(); // la anterior se detiene mientras baja la nueva
     // Suena YA, por streaming, dentro de tu toque: así iOS la deja arrancar aunque bloquees el teléfono enseguida. Mientras tanto
     // se baja la copia completa a memoria (para saltar de minuto, retomar y pasar a la siguiente sin depender de la red).
-    if (autoplay && !remote && !(startAt > 0)) { // (si retomas desde un minuto guardado se espera la copia: el streaming de iOS no siempre deja saltar)
+    if (autoplay && !remote && !(startAt > 0) && !offline.has(t.id)) { // (si retomas desde un minuto guardado se espera la copia: el streaming de iOS no siempre deja saltar)
       audio.loop = false;
       audio.src = streamUrl(t.id);
       streamingId = t.id; loadedId = t.id; st.loading = false;

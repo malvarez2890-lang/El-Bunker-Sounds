@@ -117,7 +117,7 @@ export function renderBlocked(app, { onLogout }) {
 }
 
 /** El servidor de la casa no responde (apagado, reiniciándose o sin internet): la app igual abre y lo explica, y reintenta sola. */
-export function renderOffline(app, { retry }) {
+export function renderOffline(app, { retry, onDownloads, downloadsCount = 0 }) {
   document.body.classList.add('offline-page'); // en esta pantalla no hace falta el aviso de arriba (diría lo mismo)
   const status = h('div', { class: 'hint', 'aria-live': 'polite' });
   const why = h('div', { class: 'muted', style: { 'text-align': 'center' } });
@@ -140,5 +140,6 @@ export function renderOffline(app, { retry }) {
   clear(app).append(h('div', { class: 'gate' }, h('div', { class: 'stack' },
     logo(), h('div', { class: 'pending-ico' }, icon('wave')),
     h('h1', { style: { 'text-align': 'center' } }, 'Sin conexión con el servidor'), why, status,
-    h('button', { class: 'btn btn-primary btn-block', onclick: () => { clearInterval(timer); now(); } }, icon('refresh'), 'Reintentar ahora'))));
+    onDownloads ? h('button', { class: 'btn btn-primary btn-block', onclick: () => { clearInterval(timer); stopped = true; onDownloads(); } }, icon('download'), `Escuchar mis descargas (${downloadsCount})`) : null,
+    h('button', { class: onDownloads ? 'btn btn-secondary btn-block' : 'btn btn-primary btn-block', onclick: () => { clearInterval(timer); now(); } }, icon('refresh'), 'Reintentar ahora'))));
 }

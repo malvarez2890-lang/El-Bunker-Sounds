@@ -3,6 +3,7 @@ import { get, del, patch, errorText } from '../api.js';
 import { cover, trackRow, backBar, albumCard, section, hscroll, emptyState, createPlaylist, openSheet, promptText, confirmDialog, toast, go } from '../ui.js';
 import * as player from '../player.js';
 import { playPlaylist } from '../actions.js';
+import * as offline from '../offline.js';
 
 export async function library() {
   const [{ tracks: favs }, { playlists }] = await Promise.all([get('/api/favorites'), get('/api/playlists')]);
@@ -12,6 +13,7 @@ export async function library() {
     card('#/favoritos', '#7a3040', 'heartFill', 'Favoritos', plural(favs.length, 'canción', 'canciones')),
     card('#/recientes', '#3a3a66', 'clock', 'Recientes', 'Últimas reproducciones'),
     card('#/playlists', '#6b5230', 'listAdd', 'Mis playlists', plural(playlists.length, 'lista', 'listas')),
+    card('#/descargas', '#2b5a6b', 'download', 'Descargas', offline.count() ? `${plural(offline.count(), 'canción', 'canciones')} · ${offline.fmtBytes(offline.totalBytes())}` : 'Para escuchar sin conexión'),
     card('#/lista/artistas', '#2c4a3f', 'user', 'Artistas', 'Todos los artistas'),
     card('#/lista/album', '#3b3550', 'disc', 'Álbumes', 'Álbumes, EPs y sencillos'));
   // Álbumes de las últimas canciones guardadas como favoritas.
@@ -83,3 +85,27 @@ export async function playlist(ctx, id) {
   return trackListScreen({ title: pl.name, subtitle: plural(pl.tracks.length, 'canción', 'canciones'), tracks: pl.tracks, playlistId: id, reload: () => ctx.refresh(), extra: menu,
     empty: emptyState('listAdd', 'Esta playlist está vacía', 'Toca “⋯” en una canción y elige “Agregar a una playlist”.') });
 }
+
+/** Lo descargado para escuchar sin conexión. Se arma solo con datos guardados en el aparato: funciona sin internet. */
+export function downloadsContent({ withBack = true } = {}) {
+  const box = h('div');
+  const info = h('div', { class: 'muted small', style: { 'margin-top': '-8px', 'margin-bottom': '12px' } });
+  const paint = () => {
+    const tracks = offline.list();
+    info.textContent = tracks.length ? `${plural(tracks.length, 'canción', 'canciones')} · ${offline.fmtBytes(offline.totalBytes())}` : '';
+    offline.storageInfo().then(({ usage, quota }) => { if (quota && tracks.length) info.textContent += ` · quedan ${offline.fmtBytes(Math.max(0, quota - usage))} libres en tu aparato`; });
+    box.replaceChildren(...(tracks.length ? [
+      h('div', { class: 'actions', style: { 'justify-content': 'flex-start', 'flex-wrap': 'wrap' } },
+        h('button', { class: 'btn btn-primary', onclick: () => player.playTracks(tracks, 0, { shuffle: false }) }, icon('play'), 'Reproducir'),
+        h('button', { class: 'btn btn-secondary', onclick: () => player.playTracks(tracks, 0, { shuffle: true }) }, icon('shuffle'), 'Aleatorio'),
+        h('button', { class: 'btn btn-secondary', onclick: async () => { if (await confirmDialog({ title: 'Borrar todas las descargas', text: 'Dejarán de estar disponibles sin conexión. Las podrás bajar de nuevo.', confirm: 'Borrar todo', danger: true })) { await offline.removeAll(); toast('Descargas borradas'); } } }, icon('trash'), 'Borrar todo')),
+      h('div', { class: 'tracklist' }, ...tracks.map((t, i) => trackRow(t, { list: tracks, index: i, showCover: true }))),
+    ] : [emptyState('download', 'Aún no descargaste nada', 'En cualquier álbum toca el botón de descarga, o en el menú de una canción elige “Descargar”. Así suena sin internet.')]));
+  };
+  paint();
+  let mounted = false;
+  const unsub = offline.on(() => { if (mounted && !box.isConnected) { unsub(); return; } paint(); });
+  setTimeout(() => { mounted = true; }, 0);
+  return h('div', null, withBack ? backBar() : null, h('div', { class: 'sub-title' }, h('h1', { class: 'h1' }, 'Descargas')), info, box);
+}
+export async function downloads() { return downloadsContent({ withBack: true }); }

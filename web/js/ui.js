@@ -2,6 +2,7 @@
 import { h, icon, fmtTime, clear, add, plural, KIND_LABEL } from './dom.js';
 import { get, post, put, del, coverUrl, errorText } from './api.js';
 import * as player from './player.js';
+import * as offline from './offline.js';
 import { navBack } from './router.js';
 import { pointerGesture, glide } from './gestures.js';
 
@@ -165,6 +166,8 @@ export function openTrackMenu(track, { playlistId, onChange } = {}) {
         item('nextUp', 'Reproducir a continuación', () => { player.playNext(track); toast('Sonará a continuación'); }),
         item('queue', 'Agregar a la cola', () => { player.addToQueue(track); toast('Agregada a la cola'); }),
         item('listAdd', 'Agregar a una playlist', () => pickPlaylist([track.id])),
+        offline.supported() && !track.upcoming && item(offline.has(track.id) ? 'trash' : 'download', offline.has(track.id) ? 'Quitar de mis descargas' : 'Descargar para escuchar sin conexión',
+          () => (offline.has(track.id) ? offline.removeTrack(track.id).then(() => { toast('Quitada de tus descargas'); onChange?.('removed-download'); }) : startDownload([track]))),
         item('disc', 'Ir al álbum', () => go(`#/album/${track.albumId}`)),
         item('user', 'Ir al artista', () => go(`#/artista/${track.artistId}`)),
         playlistId && item('trash', 'Quitar de esta playlist', async () => {
@@ -189,8 +192,10 @@ export function trackRow(track, { list, index, number, showCover = false, playli
     lead,
     h('button', { class: 'main', 'aria-label': `Reproducir ${track.title}`, onclick: (e) => { e.stopPropagation(); play(); } },
       h('div', { class: 't' }, track.title), h('div', { class: 's' }, track.upcoming ? track.artistName : track.ready === false ? 'Preparando audio…' : (showCover ? `${track.artistName} · ${track.albumTitle}` : track.artistName))),
+    h('span', { class: 'dl-ico', 'aria-label': 'Descargada para escuchar sin conexión', role: 'img' }, icon('download')),
     track.duration ? h('span', { class: 'dur' }, fmtTime(track.duration)) : null,
     track.upcoming ? h('span', { class: 'icon-btn', 'aria-hidden': 'true' }) : h('button', { class: 'icon-btn', 'aria-label': `Más opciones de ${track.title}`, onclick: (e) => { e.stopPropagation(); openTrackMenu(track, { playlistId, onChange }); } }, icon('more')));
+  row.classList.toggle('dl', offline.has(track.id));
   row.addEventListener('click', play); // tocar el número, la carátula o la duración también reproduce
   markRow(row, cur, player.state().playing);
   return row;
@@ -204,6 +209,21 @@ function markRow(row, cur, playing) {
   if (eq) { eq.hidden = !isCur; if (n) n.hidden = !!isCur; }
 }
 player.on('change', (s) => document.querySelectorAll('.row[data-tid]').forEach((r) => markRow(r, s.queue[s.index], s.playing)));
+
+offline.on(() => document.querySelectorAll('.row[data-tid]').forEach((r) => r.classList.toggle('dl', offline.has(Number(r.dataset.tid)))));
+
+/** Baja canciones para escuchar sin conexión, avisando cómo va y si falta espacio. */
+export async function startDownload(tracks, { name } = {}) {
+  const todo = tracks.filter((t) => t.ready !== false && !t.upcoming && !offline.has(t.id));
+  if (!todo.length) { toast('Ya está descargado'); return; }
+  toast(todo.length === 1 ? 'Descargando…' : `Descargando ${todo.length} canciones…`);
+  try {
+    const ok = await offline.downloadMany(todo);
+    toast(ok ? (name ? `“${name}” lista para escuchar sin conexión` : ok === 1 ? 'Canción lista para escuchar sin conexión' : `${ok} canciones listas para escuchar sin conexión`) : 'No se pudo descargar');
+  } catch (e) {
+    toast(e.code === 'espacio' ? 'No hay espacio suficiente en tu aparato. Borra algo de tus descargas o libera espacio.' : e.code === 'ocupado' ? 'Ya se está descargando algo. Espera a que termine.' : errorText(e));
+  }
+}
 
 export function albumCard(album) {
   return h('a', { class: 'card', href: `#/album/${album.id}` }, cover(album, 'm'),
