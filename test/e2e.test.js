@@ -1021,6 +1021,10 @@ test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen 
   await page.locator('.side-lists').getByRole('link', { name: 'Favoritos' }).waitFor(); // "tus listas" en el menú
   const art = await page.locator('.hero .art').first().boundingBox(); // la foto de la tarjeta es una columna cuadrada (se ve completa, no recortada)
   assert.ok(art && Math.abs(art.width - 250) < 2 && art.height >= 240 && art.height <= 330, `foto de la tarjeta (${JSON.stringify(art)})`);
+  await page.locator('.side-foot').getByRole('button', { name: 'Ecualizador' }).click(); // el ecualizador está a la vista en el menú de la izquierda
+  await page.locator('.sheet h3', { hasText: 'Ecualizador' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot(page, '77-pc-inicio');
 
   // reproducir un álbum: aparece el reproductor flotante con barra y volumen
@@ -1030,6 +1034,10 @@ test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen 
   await P(page).getByRole('button', { name: 'Reproducir', exact: true }).first().click();
   await page.waitForFunction(() => document.querySelector('.mini .m-range') && window.__a() && !window.__a().paused);
   await page.locator('.mini .m-vol').waitFor();
+  await page.locator('.mini').getByRole('button', { name: 'Ecualizador' }).click(); // y en el reproductor de abajo
+  await page.locator('.sheet h3', { hasText: 'Ecualizador' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.sheet').waitFor({ state: 'detached' });
   await shot(page, '78-pc-reproduciendo');
   // volumen
   await page.locator('.mini .m-vol').evaluate((el) => { el.value = '40'; el.dispatchEvent(new Event('input', { bubbles: true })); });

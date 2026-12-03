@@ -701,3 +701,9 @@ body:not(.in-app) .mini { bottom: calc(var(--safe-b) + 14px); }
 .eq-slide input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--gold); }
 .eq-slide input:disabled { cursor: default; }
 .eq-note { margin: 6px 0 0; text-align: center; min-height: 18px; }
+
+.side-foot { display: none; }
+@media (min-width: 900px) and (min-height: 560px) {
+  .side-foot { display: block; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+  .side-foot .side-item { width: 100%; text-align: left; }
+}

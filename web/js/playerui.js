@@ -71,6 +71,7 @@ export function mountMini(parent) {
             h('span', { class: 'm-dur' }, '0:00'))),
         h('div', { class: 'mini-r pc' },
           h('button', { class: 'icon-btn', 'aria-label': 'Ver la cola', onclick: stop(() => openQueue()) }, icon('queue')),
+          h('button', { class: 'icon-btn', 'aria-label': 'Ecualizador', onclick: stop(() => openEq()) }, icon('eq')),
           h('button', { class: 'icon-btn m-mute', 'aria-label': 'Silenciar', onclick: stop(() => { if (player.getVolume() > 0) { preMute = player.getVolume(); player.setVolume(0); } else player.setVolume(preMute || 1); syncVol(); }) }, icon('speaker')),
           h('input', { class: 'mrange m-vol', type: 'range', min: 0, max: 100, value: Math.round(player.getVolume() * 100), step: 1, 'aria-label': 'Volumen',
             oninput: (e) => { player.setVolume(e.target.value / 100); syncVol(); }, onclick: (e) => e.stopPropagation() })),
