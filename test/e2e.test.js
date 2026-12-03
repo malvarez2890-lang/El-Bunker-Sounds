@@ -1019,6 +1019,8 @@ test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen 
   assert.ok(side.width > 200 && side.width < 300 && stage.x > side.x + side.width, 'menú a la izquierda y contenido a su derecha');
   assert.equal(await page.locator('.tabbar .tab').count(), 4);
   await page.locator('.side-lists').getByRole('link', { name: 'Favoritos' }).waitFor(); // "tus listas" en el menú
+  const art = await page.locator('.hero .art').first().boundingBox(); // la foto de la tarjeta es una columna cuadrada (se ve completa, no recortada)
+  assert.ok(art && Math.abs(art.width - 250) < 2 && art.height >= 240 && art.height <= 330, `foto de la tarjeta (${JSON.stringify(art)})`);
   await shot(page, '77-pc-inicio');
 
   // reproducir un álbum: aparece el reproductor flotante con barra y volumen
@@ -1129,6 +1131,44 @@ test('descargas: se baja un álbum y, sin servidor ni internet, se escucha desde
   await page.locator('.row .main').first().click();
   await page.waitForFunction(() => window.__audios.some((a) => a.src.startsWith('blob:') && !a.paused && a.currentTime > 0.3), null, { timeout: 8000 }); // suena sin red
   await ctx.close();
+});
+
+test('ecualizador: se activa desde el perfil, cambia las bandas y la música sigue sonando', { skip: !pw }, async () => {
+  const state = await admin.page.context().storageState();
+  const pc = await newPage('eq', { storageState: state });
+  const { page } = pc;
+  await page.goto(base); await noSplash(page); await settled(page);
+  await page.goto(`${base}/#/lista/album`); await settled(page);
+  await P(page).locator('.card', { hasText: 'Lasciati Andare' }).click();
+  await page.getByRole('heading', { name: 'Lasciati Andare' }).waitFor(); await settled(page);
+  await P(page).getByRole('button', { name: 'Reproducir', exact: true }).first().click();
+  await page.waitForFunction(() => window.__a() && !window.__a().paused && window.__a().currentTime > 0.5);
+  assert.equal((await page.evaluate(async () => (await import('/js/eq.js')).debug())).built, false, 'apagado: la música no pasa por Web Audio');
+  await page.getByRole('button', { name: 'Tu perfil' }).click();
+  await page.getByRole('button', { name: 'Ecualizador' }).click();
+  await page.locator('.sheet h3', { hasText: 'Ecualizador' }).waitFor();
+  await page.getByLabel('Activar ecualizador').check();
+  await page.getByRole('button', { name: 'Más graves' }).click();
+  const eqNow = () => page.evaluate(async () => (await import('/js/eq.js')).debug());
+  const eqWait = async (ok) => { for (let n = 0; n < 40; n++) { const x = await eqNow(); if (ok(x)) return x; await page.waitForTimeout(100); } return eqNow(); }; // (los cambios se aplican con una pequeña rampa, sin chasquidos)
+  const d = await eqWait((x) => Math.abs(x.gains[0] - 7) < 0.1);
+  assert.equal(d.built, true);
+  assert.ok(Math.abs(d.gains[0] - 7) < 0.1 && Math.abs(d.gains[9]) < 0.1, `graves arriba, agudos planos (${d.gains})`);
+  assert.ok(d.pre < 1, 'baja el volumen general para no recortar');
+  await shot(page, '81-ecualizador');
+  // un deslizador a mano
+  await page.getByLabel('1k hercios').fill('-6');
+  assert.ok(Math.abs((await eqWait((x) => Math.abs(x.gains[5] + 6) < 0.1)).gains[5] + 6) < 0.1);
+  // la música sigue avanzando con el ecualizador puesto
+  const t0 = await page.evaluate(() => window.__a().currentTime);
+  await page.waitForTimeout(1500);
+  const info = await page.evaluate(() => ({ t: window.__a().currentTime, paused: window.__a().paused, st: window.__st }));
+  assert.ok(!info.paused && info.t > t0 + 0.8 || info.t < t0, `sigue sonando (${t0} → ${info.t})`); // (si cambió de canción, el tiempo vuelve a empezar)
+  // apagado: todo queda plano
+  await page.getByLabel('Activar ecualizador').uncheck();
+  assert.ok((await eqWait((x) => x.gains.every((g) => Math.abs(g) < 0.1))).gains.every((g) => Math.abs(g) < 0.1), 'apagado = plano');
+  await page.keyboard.press('Escape');
+  await pc.page.context().close();
 });
 
 test('perfil y cierre de sesión', { skip: !pw }, async () => {

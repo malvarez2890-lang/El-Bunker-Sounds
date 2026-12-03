@@ -677,3 +677,27 @@ body.has-mini .page { padding-bottom: calc(var(--mini-h) + 30px + var(--tabbar-h
 .icon-btn.dl-btn.on { color: var(--gold); border-color: rgba(255, 203, 36, .6); }
 .net-note { margin: 0 18px 4px; padding: 8px 12px; border-radius: 12px; background: rgba(60, 22, 26, .6); border: 1px solid rgba(255, 139, 143, .35); color: #ffd9da; font-size: 13px; text-align: center; }
 body:not(.in-app) .mini { bottom: calc(var(--safe-b) + 14px); }
+
+/* La foto de la tarjeta (Novedad / Destacado) se ve completa en pantallas anchas: columna cuadrada a la derecha */
+@media (min-width: 900px) and (min-height: 560px) {
+  .hero { min-height: 250px; grid-template-columns: minmax(0, 1fr) 250px; }
+  .hero.news.noart { grid-template-columns: 1fr; }
+}
+
+/* ---------- Ecualizador ---------- */
+.eq-presets { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; }
+.eq-presets .chip { flex: none; height: 34px; }
+.eq-presets .chip.on { background: var(--gold); color: #090A0C; border-color: transparent; }
+.eq-bands { display: flex; justify-content: space-between; gap: 2px; padding: 6px 0 4px; }
+.eq-bands.off { opacity: .5; }
+.eq-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.eq-db { font-size: 11px; color: var(--gold); font-variant-numeric: tabular-nums; height: 14px; }
+.eq-hz { font-size: 11px; color: var(--muted); }
+.eq-slide { position: relative; width: 28px; height: 150px; }
+.eq-slide input { position: absolute; left: 50%; top: 50%; width: 150px; height: 28px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg); -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.eq-slide input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--steel); }
+.eq-slide input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--steel); }
+.eq-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); margin-top: -7px; box-shadow: 0 0 0 4px rgba(255, 203, 36, .18); }
+.eq-slide input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--gold); }
+.eq-slide input:disabled { cursor: default; }
+.eq-note { margin: 6px 0 0; text-align: center; min-height: 18px; }

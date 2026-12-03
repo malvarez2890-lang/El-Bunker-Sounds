@@ -1,5 +1,6 @@
 import { h, icon, clear } from './dom.js';
 import { isPC } from './playerui.js';
+import { openEq } from './eqpanel.js';
 import { get, post, patch, onUnauthorized, onMutation, errorText, isDownStatus, isServerDown } from './api.js';
 import { createRouter, bump, TABS } from './router.js';
 import { openSheet, promptText, toast, errorState, go } from './ui.js';
@@ -198,6 +199,7 @@ async function openProfile(me, avatar) {
             toast(`Copia este enlace: ${data.url}`);
           }
         }),
+        item('eq', 'Ecualizador', openEq),
         item('user', 'Conectar otro dispositivo (PC)', async () => {
           try {
             const { code, expiresIn } = await post('/api/auth/link/create');

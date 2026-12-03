@@ -1,6 +1,7 @@
 // Reproductor: cola, aleatorio, repetir, Media Session (pantalla bloqueada) y recuerdo de lo último que sonaba.
 import { get, post, coverUrl, streamUrl } from './api.js';
 import * as offline from './offline.js';
+import * as eq from './eq.js';
 
 // El audio se descarga COMPLETO a la memoria del teléfono antes de sonar (y la canción siguiente se prepara mientras suena la actual).
 // Así saltar a otro minuto, retomar donde ibas y pasar a la siguiente funcionan igual en cualquier teléfono, sin depender de la red.
@@ -9,6 +10,7 @@ import * as offline from './offline.js';
 // orden de "pasar a la siguiente" se quedaba esperando hasta desbloquear.
 const mkAudio = (name) => { const a = new Audio(); a.preload = 'auto'; a.setAttribute('playsinline', ''); a.dataset.deck = name; return a; };
 const decks = [mkAudio('A'), mkAudio('B')];
+eq.setDecks(decks);
 let volume = 1;
 try { const v = localStorage.getItem('ebs_vol'); if (v !== null && Number(v) >= 0 && Number(v) <= 1) volume = Number(v); } catch { /* sin guardado */ }
 for (const d of decks) d.volume = volume;
@@ -249,6 +251,7 @@ const isSilentEl = (el) => (remote && el === audio) || /\/silence(-long)?\.wav$/
 const isSilent = () => isSilentEl(audio);
 let unlocked = false;
 function unlock() {
+  eq.ensure();
   if (remote) { unlocked = true; resumeShadow(); return; } // con el Onkyo no se toca el audio del teléfono (es la sombra); solo se intenta que suene
   if (unlocked) return;
   if (audio.src && !isSilent()) { unlocked = true; return; } // ya hay una canción cargada: el reproductor ya está habilitado
@@ -330,6 +333,7 @@ function maybeHandoff() {
 }
 
 function startPlayback() {
+  eq.ensure(); // (solo si activaste el ecualizador)
   const p = audio.play();
   if (p?.catch) p.catch((err) => {
     if (err?.name === 'AbortError') return;

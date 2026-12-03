@@ -5,6 +5,7 @@ import { cover, toggleFav, go, openSheet, toast, overlayRoot } from './ui.js';
 import { pointerGesture, glide } from './gestures.js';
 import { onkyoAvailable, openOnkyo } from './onkyoui.js';
 import { coverUrl } from './api.js';
+import { openEq } from './eqpanel.js';
 
 // El resplandor del reproductor toma el color de la carátula (promedio de los colores más vivos). Sin carátula, dorado.
 const glowCache = new Map();
@@ -181,6 +182,7 @@ export function openPlayer() {
       h('div', { class: 'bottom' },
         h('button', { class: 'chip', onclick: openQueue }, icon('queue'), 'En cola'),
         h('a', { class: 'chip', href: `#/album/${t.albumId}`, onclick: close }, icon('disc'), 'Ver álbum'),
+        h('button', { class: 'chip', 'aria-label': 'Ecualizador', onclick: openEq }, icon('eq'), 'EQ'),
         onkyoAvailable() ? h('button', { class: 'chip', onclick: openOnkyo }, icon('speaker'), 'Onkyo') : null));
     if (enterFrom) { // la carátula nueva entra deslizando desde el lado contrario
       const art = inner.querySelector('.art .cover');
