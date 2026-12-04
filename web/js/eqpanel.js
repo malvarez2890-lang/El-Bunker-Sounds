@@ -20,8 +20,7 @@ export function openEq() {
       const cur = eq.presetName();
       for (const b of presets.children) b.classList.toggle('on', b.dataset.name === cur);
       note.textContent = player.isRemote() ? 'Ahora suena en el Onkyo: el ecualizador solo cambia lo que suena en este aparato.'
-        : eq.isIOS() ? 'En iPhone, si la música se pausa al minimizar o bloquear, apaga el ecualizador (la app se reinicia sola y vuelve a la normalidad).'
-          : !eq.supported() ? 'Este navegador no permite ecualizador.' : '';
+        : !eq.supported() ? 'Este navegador no permite ecualizador.' : '';
     };
 
     sw.addEventListener('change', () => {
