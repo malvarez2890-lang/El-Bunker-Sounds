@@ -20,6 +20,12 @@ const load = () => {
   return { on: false, gains: PRESETS.Plano.slice() };
 };
 let state = load();
+// iPhone: con el ecualizador puesto, la música se pausaba al minimizar o bloquear. Por eso, tras esta actualización, vuelve a quedar apagado (una sola vez).
+try {
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent) && localStorage.getItem('ebs_eq_reset') !== '2') { state.on = false; localStorage.setItem('ebs_eq_reset', '2'); localStorage.setItem(KEY, JSON.stringify(state)); }
+} catch { /* sin guardado */ }
+let logger = () => {};
+export const setLogger = (fn) => { logger = fn; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* sin guardado */ } };
 
 let decks = [];
@@ -50,7 +56,9 @@ export function ensure() {
   if (!state.on || !supported()) return;
   if (!ctx) {
     try {
+      try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; logger('eq: audioSession playback'); } } catch { /* Safari antiguo */ }
       ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx.addEventListener('statechange', () => logger('eq: contexto', `${ctx.state}${document.hidden ? ' (OCULTA)' : ''}`));
       pre = ctx.createGain();
       filters = BANDS.map((f, i) => {
         const b = ctx.createBiquadFilter();
@@ -70,6 +78,7 @@ export function ensure() {
 /** Si el teléfono o el navegador detuvo el audio (llamada, otra app), se vuelve a poner en marcha. */
 export function resume() { if (ctx && ctx.state !== 'running') ctx.resume?.().catch(() => {}); }
 
+export const built = () => !!ctx;
 export function setOn(v) {
   state.on = !!v; save();
   if (state.on) ensure(); else apply(); // apagado: queda "plano" (si ya se había activado, el circuito sigue ahí hasta reiniciar la app)
@@ -86,5 +95,5 @@ export function setPreset(name) {
 export const debug = () => ({ built: !!ctx, state: ctx?.state ?? null, gains: filters.map((f) => f.gain.value), pre: pre?.gain.value ?? null });
 
 // al volver a la app o tras una llamada, el audio se reanuda solo
-document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+document.addEventListener('visibilitychange', () => { if (ctx) logger('eq: pantalla', document.hidden ? 'oculta' : 'vuelve'); if (!document.hidden) resume(); });
 window.addEventListener('pageshow', resume);

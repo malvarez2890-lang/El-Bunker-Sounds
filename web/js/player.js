@@ -11,6 +11,7 @@ import * as eq from './eq.js';
 const mkAudio = (name) => { const a = new Audio(); a.preload = 'auto'; a.setAttribute('playsinline', ''); a.dataset.deck = name; return a; };
 const decks = [mkAudio('A'), mkAudio('B')];
 eq.setDecks(decks);
+eq.setLogger((n, d) => log(n, d || ''));
 let volume = 1;
 try { const v = localStorage.getItem('ebs_vol'); if (v !== null && Number(v) >= 0 && Number(v) <= 1) volume = Number(v); } catch { /* sin guardado */ }
 for (const d of decks) d.volume = volume;

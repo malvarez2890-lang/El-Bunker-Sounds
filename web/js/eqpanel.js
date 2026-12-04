@@ -2,7 +2,7 @@
 import { h, icon } from './dom.js';
 import * as eq from './eq.js';
 import * as player from './player.js';
-import { openSheet } from './ui.js';
+import { openSheet, toast } from './ui.js';
 
 export function openEq() {
   openSheet((box, o) => {
@@ -20,11 +20,16 @@ export function openEq() {
       const cur = eq.presetName();
       for (const b of presets.children) b.classList.toggle('on', b.dataset.name === cur);
       note.textContent = player.isRemote() ? 'Ahora suena en el Onkyo: el ecualizador solo cambia lo que suena en este aparato.'
-        : eq.isIOS() ? 'En iPhone el ecualizador es nuevo: si la música se corta con la pantalla bloqueada, apágalo.'
+        : eq.isIOS() ? 'En iPhone, si la música se pausa al minimizar o bloquear, apaga el ecualizador (la app se reinicia sola y vuelve a la normalidad).'
           : !eq.supported() ? 'Este navegador no permite ecualizador.' : '';
     };
 
-    sw.addEventListener('change', () => { eq.setOn(sw.checked); paint(); }); // (este toque es el que le da permiso al navegador para usar el audio)
+    sw.addEventListener('change', () => {
+      const wasBuilt = eq.built();
+      eq.setOn(sw.checked); paint();
+      // En iPhone, una vez activado el ecualizador el audio sigue pasando por él hasta reiniciar la app: al apagarlo se reinicia sola (la canción queda donde iba).
+      if (!sw.checked && wasBuilt && eq.isIOS()) { toast('Volviendo al modo normal…'); setTimeout(() => location.reload(), 900); }
+    }); // (este toque es el que le da permiso al navegador para usar el audio)
     for (const name of Object.keys(eq.PRESETS)) {
       presets.append(h('button', { class: 'chip', dataset: { name }, onclick: () => { if (!eq.isOn()) eq.setOn(true); eq.setPreset(name); paint(); } }, name));
     }

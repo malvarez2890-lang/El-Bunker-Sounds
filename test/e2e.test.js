@@ -1179,6 +1179,29 @@ test('ecualizador: se activa desde el perfil, cambia las bandas y la música sig
   await pc.page.context().close();
 });
 
+test('iPhone: el ecualizador vuelve a quedar apagado tras actualizar; al activarlo pide audio de "reproducción"; al apagarlo la app se reinicia', { skip: !pw }, async () => {
+  const state = await admin.page.context().storageState();
+  const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-CL', serviceWorkers: 'block', userAgent: UA, storageState: state });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    try { if (!localStorage.getItem('ebs_eq')) localStorage.setItem('ebs_eq', JSON.stringify({ on: true, gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0] })); } catch { /* sin guardado */ } // lo que dejó la versión anterior
+    navigator.audioSession = { type: 'auto' }; // (Chromium no la trae; Safari 16.4+ sí)
+  });
+  await page.goto(base); await noSplash(page); await settled(page);
+  assert.equal(await page.evaluate(async () => (await import('/js/eq.js')).isOn()), false, 'tras actualizar, apagado');
+  assert.equal(await page.evaluate(() => localStorage.getItem('ebs_eq_reset')), '2');
+  await page.getByRole('button', { name: 'Tu perfil' }).click();
+  await page.getByRole('button', { name: 'Ecualizador' }).click();
+  await page.getByLabel('Activar ecualizador').check();
+  assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback');
+  assert.ok((await page.evaluate(async () => (await import('/js/eq.js')).debug())).built);
+  await page.evaluate(() => { window.__antes = 1; });
+  await page.getByLabel('Activar ecualizador').uncheck(); // en iPhone se reinicia sola para soltar el audio del ecualizador
+  await page.waitForFunction(() => window.__antes === undefined, null, { timeout: 8000 });
+  await ctx.close();
+});
+
 test('perfil y cierre de sesión', { skip: !pw }, async () => {
   const { page } = admin;
   await page.goto(base);
