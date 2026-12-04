@@ -181,10 +181,10 @@ export function openPlayer() {
         h('button', { class: 'icon-btn', 'aria-label': 'Anterior', onclick: () => player.prev() }, icon('prev')), els.play,
         h('button', { class: 'icon-btn', 'aria-label': 'Siguiente', onclick: () => player.next() }, icon('next')), els.repeat),
       h('div', { class: 'bottom' },
-        h('button', { class: 'chip', onclick: openQueue }, icon('queue'), 'En cola'),
-        h('a', { class: 'chip', href: `#/album/${t.albumId}`, onclick: close }, icon('disc'), 'Ver álbum'),
-        h('button', { class: 'chip', 'aria-label': 'Ecualizador', onclick: openEq }, icon('eq'), 'EQ'),
-        onkyoAvailable() ? h('button', { class: 'chip', onclick: openOnkyo }, icon('speaker'), 'Onkyo') : null));
+        h('button', { class: 'pbtn', onclick: openQueue }, icon('queue'), h('span', null, 'En cola')),
+        h('a', { class: 'pbtn', href: `#/album/${t.albumId}`, onclick: close }, icon('disc'), h('span', null, 'Ver álbum')),
+        h('button', { class: 'pbtn', 'aria-label': 'Ecualizador', onclick: openEq }, icon('eq'), h('span', null, 'EQ')),
+        onkyoAvailable() ? h('button', { class: 'pbtn', onclick: openOnkyo }, icon('speaker'), h('span', null, 'Onkyo')) : null));
     if (enterFrom) { // la carátula nueva entra deslizando desde el lado contrario
       const art = inner.querySelector('.art .cover');
       art.animate([{ transform: `translate3d(${enterFrom * 60}%,0,0)`, opacity: 0 }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,.8,.24,1)' });
