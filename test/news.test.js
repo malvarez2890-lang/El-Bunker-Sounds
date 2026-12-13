@@ -89,6 +89,11 @@ describe('crear una novedad desde la terminal del servidor', () => {
     assert.deepEqual(l.reemplaza, [p.titulo]);
     assert.ok(l.titulo.length <= 80 && l.texto.length <= 500 && l.album === p.album && !l.proximamente);
   });
+  test('In Divenire: la plantilla "ya salió" reemplaza la de "próximamente"', () => {
+    const l = PRESETS['in-divenire-lanzado'], p = PRESETS['in-divenire-proximamente'];
+    assert.deepEqual(l.reemplaza, [p.titulo]);
+    assert.ok(p.proximamente && l.album === p.album && l.titulo.length <= 80 && l.texto.length <= 500 && p.texto.length <= 500);
+  });
   test('la plantilla "ya salió" esconde la noticia anterior de los singles', () => {
     assert.ok(PRESETS['la-vita-lanzado'].titulo.length <= 80 && PRESETS['la-vita-lanzado'].texto.length <= 500);
     const old = t.ctx.news.create({ title: PRESETS['la-vita-lanzado'].reemplaza[0], body: 'x' });

@@ -18,6 +18,10 @@ export const AVISOS = {
     album: 'fran',
     texto: 'ya salió FRAN, el nuevo álbum de Francesca Luce (PIÙ VELOCE): 15 canciones para viajar de noche por la costa.',
   },
+  'in-divenire': {
+    album: 'in divenire',
+    texto: 'ya salió In Divenire, el nuevo álbum de PIÙ VELOCE: 14 canciones para escuchar de principio a fin.',
+  },
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

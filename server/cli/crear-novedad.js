@@ -31,6 +31,18 @@ export const PRESETS = {
     album: 'fran',
     reemplaza: ['FRAN, el nuevo álbum de Francesca Luce'], // esconde el aviso de "próximamente"
   },
+  'in-divenire-proximamente': {
+    titulo: 'In Divenire, el nuevo álbum de PIÙ VELOCE',
+    texto: 'PIÙ VELOCE prepara su nuevo álbum: In Divenire, 14 canciones entre el sueño y la vigilia. Muy pronto.',
+    album: 'in divenire',
+    proximamente: true,
+  },
+  'in-divenire-lanzado': {
+    titulo: '¡Ya salió In Divenire!',
+    texto: 'El nuevo álbum de PIÙ VELOCE ya está disponible: las 14 canciones, para escuchar de principio a fin.',
+    album: 'in divenire',
+    reemplaza: ['In Divenire, el nuevo álbum de PIÙ VELOCE'], // esconde el aviso de "próximamente"
+  },
 };
 
 export function crearNovedad({ db, argv }) {
