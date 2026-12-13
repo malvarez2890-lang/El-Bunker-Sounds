@@ -25,6 +25,12 @@ export const PRESETS = {
     album: 'fran',
     proximamente: true,
   },
+  'fran-lanzado': {
+    titulo: '¡Ya salió FRAN!',
+    texto: 'El nuevo álbum de Francesca Luce (PIÙ VELOCE) ya está disponible: 15 canciones para viajar de noche por la costa.',
+    album: 'fran',
+    reemplaza: ['FRAN, el nuevo álbum de Francesca Luce'], // esconde el aviso de "próximamente"
+  },
 };
 
 export function crearNovedad({ db, argv }) {

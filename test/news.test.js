@@ -84,6 +84,11 @@ describe('crear una novedad desde la terminal del servidor', () => {
     assert.match(crearNovedad({ db: t.ctx.db, argv }).msg, /Ya existía/);
     assert.equal(t.ctx.news.list({ all: true }).length, 1);
   });
+  test('FRAN: la plantilla "ya salió" reemplaza exactamente la noticia de "próximamente"', () => {
+    const l = PRESETS['fran-lanzado'], p = PRESETS['fran-proximamente'];
+    assert.deepEqual(l.reemplaza, [p.titulo]);
+    assert.ok(l.titulo.length <= 80 && l.texto.length <= 500 && l.album === p.album && !l.proximamente);
+  });
   test('la plantilla "ya salió" esconde la noticia anterior de los singles', () => {
     assert.ok(PRESETS['la-vita-lanzado'].titulo.length <= 80 && PRESETS['la-vita-lanzado'].texto.length <= 500);
     const old = t.ctx.news.create({ title: PRESETS['la-vita-lanzado'].reemplaza[0], body: 'x' });

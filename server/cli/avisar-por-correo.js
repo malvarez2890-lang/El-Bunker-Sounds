@@ -14,6 +14,10 @@ export const AVISOS = {
     album: 'la vita e un gioco',
     texto: 'ya salió el álbum completo de PIÙ VELOCE, "La Vita È Un Gioco": 13 canciones para escuchar de principio a fin.',
   },
+  fran: {
+    album: 'fran',
+    texto: 'ya salió FRAN, el nuevo álbum de Francesca Luce (PIÙ VELOCE): 15 canciones para viajar de noche por la costa.',
+  },
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
