@@ -697,6 +697,15 @@ test('amigo nuevo: queda pendiente y el admin lo aprueba desde la app', { skip: 
   await shot(page, '17-admin');
   await P(page).locator('.user', { hasText: 'amigo@test.cl' }).getByRole('button', { name: 'Aprobar' }).click();
   await page.getByText('ya puede entrar').waitFor();
+  // "Con acceso" viene plegado: se abre con un toque y muestra los correos; otro toque lo pliega
+  const acc = P(page).getByRole('button', { name: /Con acceso \(\d+\)/ });
+  await acc.waitFor();
+  assert.equal(await P(page).locator('.user', { hasText: 'amigo@test.cl' }).isVisible(), false, 'plegado al inicio');
+  await acc.click();
+  await P(page).locator('.user', { hasText: 'amigo@test.cl' }).waitFor({ state: 'visible' });
+  await acc.click();
+  assert.equal(await P(page).locator('.user', { hasText: 'amigo@test.cl' }).isVisible(), false, 'se vuelve a plegar');
+  await acc.click(); // se deja abierto para lo que sigue
 
   await friend.page.getByRole('button', { name: 'Revisar de nuevo' }).click();
   await friend.page.getByRole('heading', { name: 'Tu música. Tu refugio.' }).waitFor();

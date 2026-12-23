@@ -52,6 +52,7 @@ export async function admin(ctx) {
       h('div', { class: 'btns' }, ...btns));
   };
 
+  const open = { active: false, blocked: false }; // las listas largas quedan plegadas; se recuerda lo que abras
   async function loadUsers() {
     const { users } = await get('/api/admin/users');
     const by = (s) => users.filter((u) => u.status === s);
@@ -60,8 +61,16 @@ export async function admin(ctx) {
         h('div', null, h('b', null, String(by('active').length)), h('span', null, 'Con acceso')), h('div', null, h('b', null, String(by('blocked').length)), h('span', null, 'Bloqueados'))));
     if (by('pending').length) add(usersBox,h('div', { class: 'muted small', style: { margin: '10px 0 0' } }, 'Esperan tu aprobación'), ...by('pending').map(userRow));
     else add(usersBox,h('div', { class: 'muted small', style: { margin: '10px 0' } }, 'No hay solicitudes pendientes.'));
-    if (by('active').length) add(usersBox,h('div', { class: 'muted small', style: { margin: '14px 0 0' } }, 'Con acceso'), ...by('active').map(userRow));
-    if (by('blocked').length) add(usersBox,h('div', { class: 'muted small', style: { margin: '14px 0 0' } }, 'Bloqueados'), ...by('blocked').map(userRow));
+    const group = (key, title, list) => {
+      if (!list.length) return;
+      const body = h('div', { hidden: !open[key] }, ...list.map(userRow));
+      const chev = h('span', { class: 'chev', style: { display: 'inline-flex', transition: 'transform .2s', transform: open[key] ? 'rotate(90deg)' : 'none' } }, icon('right'));
+      const head = h('button', { class: 'muted small', 'aria-expanded': String(!!open[key]), style: { margin: '14px 0 4px', display: 'flex', alignItems: 'center', gap: '6px', width: '100%', textAlign: 'left' },
+        onclick: () => { open[key] = !open[key]; body.hidden = !open[key]; chev.style.transform = open[key] ? 'rotate(90deg)' : 'none'; head.setAttribute('aria-expanded', String(!!open[key])); } }, chev, `${title} (${list.length})`);
+      add(usersBox, head, body);
+    };
+    group('active', 'Con acceso', by('active'));
+    group('blocked', 'Bloqueados', by('blocked'));
   }
 
   let timer = null;
