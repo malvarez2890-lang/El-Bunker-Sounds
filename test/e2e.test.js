@@ -1016,6 +1016,31 @@ test('perfil: botón «Compartir la app» abre el menú de compartir con el enla
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(new URL(base).origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
+test('compartir enlace de un álbum y de una canción; el enlace de canción abre el álbum con esa canción destacada', { skip: !pw }, async () => {
+  const { page } = admin;
+  await page.goto(`${base}/#/lista/album`); await settled(page);
+  await page.evaluate(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d); }; });
+  await P(page).locator('.card', { hasText: 'Lasciati Andare' }).click();
+  await page.getByRole('heading', { name: 'Lasciati Andare' }).waitFor();
+  const origin = new URL(base).origin;
+  await page.getByRole('button', { name: 'Compartir enlace del álbum' }).click();
+  await page.waitForFunction(() => window.__shared.length === 1);
+  const a = await page.evaluate(() => window.__shared[0]);
+  assert.match(a.url, new RegExp(`^${origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/#/album/\\d+$`));
+  assert.match(a.text, /Lasciati Andare/);
+  await page.getByRole('button', { name: 'Más opciones de Il Matto' }).click();
+  await page.getByRole('button', { name: 'Compartir enlace', exact: true }).click();
+  await page.waitForFunction(() => window.__shared.length === 2);
+  const t = await page.evaluate(() => window.__shared[1]);
+  assert.match(t.url, /\/#\/album\/\d+\/\d+$/);
+  assert.match(t.text, /Il Matto/);
+  // abrir el enlace de la canción: queda el álbum con esa canción destacada
+  await page.goto(t.url.replace(origin, base)); await settled(page);
+  await page.getByRole('heading', { name: 'Lasciati Andare' }).waitFor();
+  await P(page).locator('.row.shared', { hasText: 'Il Matto' }).waitFor();
+  assert.equal(await P(page).locator('.row.shared').count(), 1);
+});
+
 test('PC: menú a la izquierda con tus listas, reproductor flotante con volumen y barra, atajos de teclado y clic derecho', { skip: !pw }, async () => {
   const state = await admin.page.context().storageState();
   const pc = await newPage('pc-ancho', { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, storageState: state });

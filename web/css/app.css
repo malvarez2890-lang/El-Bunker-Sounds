@@ -709,3 +709,6 @@ body:not(.in-app) .mini { bottom: calc(var(--safe-b) + 14px); }
   .side-foot { display: block; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-line); }
   .side-foot .side-item { width: 100%; text-align: left; }
 }
+
+/* canción enlazada (abierta desde un enlace compartido) */
+.row.shared { background: rgba(255, 203, 36, .12); box-shadow: inset 3px 0 0 var(--gold); border-radius: 12px; }

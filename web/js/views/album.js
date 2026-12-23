@@ -3,9 +3,9 @@ import { get, coverUrl } from '../api.js';
 import { cover, trackRow, backBar, albumCard, section, lightbox, emptyState } from '../ui.js';
 import * as player from '../player.js';
 import * as offline from '../offline.js';
-import { startDownload, confirmDialog, toast } from '../ui.js';
+import { startDownload, confirmDialog, toast, shareLink } from '../ui.js';
 
-export async function album(ctx, id) {
+export async function album(ctx, id, trackId) {
   const a = await get(`/api/albums/${id}`);
   const root = h('div', null, backBar());
   const ready = a.tracks.filter((t) => t.ready).length;
@@ -39,6 +39,7 @@ export async function album(ctx, id) {
     h('button', { class: 'btn btn-primary', disabled: !ready, onclick: () => player.playTracks(a.tracks, 0, { shuffle: false }) }, icon('play'), 'Reproducir'),
     h('button', { class: 'icon-btn ring', disabled: !ready, 'aria-label': 'Reproducir en orden aleatorio', onclick: () => player.playTracks(a.tracks, 0, { shuffle: true }) }, icon('shuffle')),
     dlBtn,
+    h('button', { class: 'icon-btn ring', 'aria-label': 'Compartir enlace del álbum', onclick: () => shareLink({ title: a.title, text: `Escucha el ${KIND_LABEL[a.kind]?.toLowerCase() || 'álbum'} “${a.title}” de ${a.artistName} en El Búnker Sound:`, hash: `#/album/${a.id}` }) }, icon('share')),
     a.hasBack ? h('button', { class: 'icon-btn ring', 'aria-label': 'Ver contraportada', onclick: () => lightbox(coverUrl(a.id, 'back', a.backV), `Contraportada · ${a.title}`) }, icon('photo')) : null);
   root.append(h('div', { class: 'detail-head' }, cover(a, 'l'), h('h1', null, a.title),
     h('div', { class: 'meta' }, h('a', { href: `#/artista/${a.artistId}` }, a.artistName), ` · ${KIND_LABEL[a.kind]} · ${pending ? `${a.trackCount} de ${a.totalCount} canciones` : plural(a.trackCount, 'canción', 'canciones')} · ${fmtMinutes(a.duration)}`),
@@ -48,6 +49,9 @@ export async function album(ctx, id) {
   if (ready < real) root.append(h('div', { class: 'muted small', style: { 'margin-bottom': '8px', 'text-align': 'center' } }, `Preparando audio: ${real - ready} canciones en proceso…`));
   player.warm(a.tracks.find((t) => t.ready)); // la primera canción ya queda lista en memoria: "Reproducir" suena al instante
   root.append(h('div', { class: 'tracklist' }, ...a.tracks.map((t, i) => trackRow(t, { list: a.tracks, index: i, number: t.trackNo ?? i + 1 }))));
+  if (trackId) { // enlace a una canción: se deja destacada y a la vista
+    setTimeout(() => { const r = root.querySelector(`.row[data-tid="${Number(trackId)}"]`); if (r) { r.classList.add('shared'); r.scrollIntoView({ block: 'center' }); } }, 60);
+  }
   return root;
 }
 

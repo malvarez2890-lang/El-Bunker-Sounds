@@ -34,7 +34,7 @@ const ROUTES = [
   { re: /^\/descargas$/, tab: 'biblioteca', view: downloads },
   { re: /^\/playlist\/(\d+)$/, tab: 'biblioteca', view: playlist },
   { re: /^\/buscar$/, tab: 'buscar', root: true, view: search },
-  { re: /^\/album\/(\d+)$/, tab: null, view: album },
+  { re: /^\/album\/(\d+)(?:\/(\d+))?$/, tab: null, view: album },
   { re: /^\/artista\/(\d+)$/, tab: null, view: artist },
   { re: /^\/admin$/, tab: null, fresh: true, view: admin },
   { re: /^\/diagnostico$/, tab: null, view: diagnostico },

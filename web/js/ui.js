@@ -155,6 +155,19 @@ export async function pickPlaylist(trackIds) {
   });
 }
 
+/** Comparte un enlace a un álbum o canción: menú de compartir del teléfono, o copia el enlace (PC). */
+export async function shareLink({ title, text, hash }) {
+  const url = `${location.origin}/${hash}`;
+  try {
+    if (navigator.share) { await navigator.share({ title, text, url }); return; }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast('Enlace copiado. Pégalo donde quieras compartirlo.');
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // cerró el menú sin compartir
+    toast(`Copia este enlace: ${url}`);
+  }
+}
+
 export function openTrackMenu(track, { playlistId, onChange } = {}) {
   openSheet((box, o) => {
     const item = (ico, label, fn, cls = '') => h('button', { class: `menu-item ${cls}`.trim(), onclick: () => { o.close(); fn(); } }, icon(ico), label);
@@ -168,6 +181,7 @@ export function openTrackMenu(track, { playlistId, onChange } = {}) {
         item('listAdd', 'Agregar a una playlist', () => pickPlaylist([track.id])),
         offline.supported() && !track.upcoming && item(offline.has(track.id) ? 'trash' : 'download', offline.has(track.id) ? 'Quitar de mis descargas' : 'Descargar para escuchar sin conexión',
           () => (offline.has(track.id) ? offline.removeTrack(track.id).then(() => { toast('Quitada de tus descargas'); onChange?.('removed-download'); }) : startDownload([track]))),
+        !track.upcoming && item('share', 'Compartir enlace', () => shareLink({ title: track.title, text: `Escucha “${track.title}” de ${track.artistName} en El Búnker Sound:`, hash: `#/album/${track.albumId}/${track.id}` })),
         item('disc', 'Ir al álbum', () => go(`#/album/${track.albumId}`)),
         item('user', 'Ir al artista', () => go(`#/artista/${track.artistId}`)),
         playlistId && item('trash', 'Quitar de esta playlist', async () => {
